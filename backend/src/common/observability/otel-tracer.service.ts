@@ -235,12 +235,13 @@ export class OtelTracerService {
         const result = await fn(span);
         span.setStatus({ code: SpanStatusCode.OK });
         return result;
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         span.setStatus({
           code: SpanStatusCode.ERROR,
-          message: error?.message || 'Span execution error',
+          message: message || 'Span execution error',
         });
-        span.recordException(error);
+        span.recordException(error instanceof Error ? error : new Error(message));
         throw error;
       } finally {
         span.end();
@@ -271,7 +272,7 @@ export class OtelTracerService {
         const res = await fn();
         span.setAttribute('code.duration_ms', Date.now() - start);
         return res;
-      } catch (err: any) {
+      } catch (err: unknown) {
         span.setAttribute('code.duration_ms', Date.now() - start);
         span.setAttribute('code.error', true);
         throw err;
@@ -282,7 +283,7 @@ export class OtelTracerService {
   /**
    * Injects trace context into BullMQ job payload data.
    */
-  public injectJobTraceData<D extends Record<string, any>>(jobData: D): D & { _traceContext: TraceContextCarrier } {
+  public injectJobTraceData<D extends Record<string, unknown>>(jobData: D): D & { _traceContext: TraceContextCarrier } {
     const carrier: TraceContextCarrier = {};
     this.injectContext(context.active(), carrier);
     return {
