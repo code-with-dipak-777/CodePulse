@@ -327,7 +327,7 @@ export class CrdtCollabService implements OnModuleInit, OnModuleDestroy {
         .map((c) => ({
           id: String(c[0]),
           docId,
-          clientId: String(c[1]),
+          clientId: Number(c[1]),
           clock: Number(c[2]),
           type: c[3] === 1 ? 'insert' : 'delete',
           position: Number(c[4]),
