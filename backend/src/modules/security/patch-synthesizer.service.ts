@@ -600,9 +600,7 @@ ${shim.shimContent}
     this.inMemoryPatches.set(advisory.cveId, patch);
 
     // Persist to Prisma database if available
-    const securityPatchRepo = (
-      this.prisma as unknown as { securityPatch?: SecurityPatchDelegate } | undefined
-    )?.securityPatch;
+    const securityPatchRepo = this.getSecurityPatchDelegate();
     if (securityPatchRepo) {
       try {
         await securityPatchRepo.create({
@@ -647,9 +645,7 @@ ${shim.shimContent}
     patch.status = 'PR_CREATED';
     this.logger.log(`Created GitHub PR #${patch.pullRequest?.prNumber}: ${patch.pullRequest?.title}`);
 
-    const securityPatchRepo = (
-      this.prisma as unknown as { securityPatch?: SecurityPatchDelegate } | undefined
-    )?.securityPatch;
+    const securityPatchRepo = this.getSecurityPatchDelegate();
     if (securityPatchRepo) {
       try {
         await securityPatchRepo.updateMany({
@@ -664,13 +660,29 @@ ${shim.shimContent}
     return patch;
   }
 
+  private getSecurityPatchDelegate(): SecurityPatchDelegate | undefined {
+    const candidate = this.prisma as object | undefined;
+    if (!candidate || !('securityPatch' in candidate)) {
+      return undefined;
+    }
+    const repo = (candidate as { securityPatch?: unknown }).securityPatch;
+    if (
+      typeof repo === 'object' &&
+      repo !== null &&
+      typeof (repo as Record<string, unknown>).create === 'function' &&
+      typeof (repo as Record<string, unknown>).updateMany === 'function' &&
+      typeof (repo as Record<string, unknown>).findMany === 'function'
+    ) {
+      return repo as SecurityPatchDelegate;
+    }
+    return undefined;
+  }
+
   /**
    * Lists all synthesized patches.
    */
   async listPatches(): Promise<SynthesizedPatch[]> {
-    const securityPatchRepo = (
-      this.prisma as unknown as { securityPatch?: SecurityPatchDelegate } | undefined
-    )?.securityPatch;
+    const securityPatchRepo = this.getSecurityPatchDelegate();
     if (securityPatchRepo) {
       try {
         const records = await securityPatchRepo.findMany({
